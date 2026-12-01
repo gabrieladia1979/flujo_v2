@@ -106,7 +106,7 @@ class ClassifierBootstrapTests(unittest.TestCase):
             self.assertEqual(configuration["PHISHARG_ENV"], "production")
             self.assertEqual(configuration["CLASSIFIER_MODEL_S3_VERSION_ID"], "example")
             self.assertEqual(configuration["CLASSIFIER_MODEL_SHA256"],
-                             "d176ffcbede82073a83e39139da8ee00665adeb4a6a60508c6cd51561a191728")
+                             "7c0981fbfe83d8a3ab5927726b2c2234d4338b4d6bfee99a1d577b118e9b140d")
             self.assertEqual({item["name"] for item in container["secrets"]}, {"API_KEY", "PHISHARG_TOKEN_KEY"})
             os.environ["PHISHARG_CORS_ORIGINS"] = "*"
             with self.assertRaisesRegex(ValueError, "CORS"):

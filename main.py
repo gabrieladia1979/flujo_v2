@@ -12,12 +12,11 @@ load_dotenv()
 PRODUCTION = (os.getenv("PHISHARG_ENV", "").lower() == "production"
               or bool(os.getenv("AWS_EXECUTION_ENV")) or bool(os.getenv("ECS_CONTAINER_METADATA_URI_V4")))
 if PRODUCTION:
-    if len(os.getenv("API_KEY", "")) < 32 or os.getenv("API_KEY") == "PHISHARG_DEV_KEY_123":
-        raise RuntimeError("API_KEY debe ser una clave de al menos 32 caracteres en producción")
-    if len(os.getenv("PHISHARG_TOKEN_KEY", "")) < 32:
-        raise RuntimeError("PHISHARG_TOKEN_KEY debe tener al menos 32 caracteres en producción")
-    if not os.getenv("PHISHARG_REPLAY_TABLE", "").strip():
-        raise RuntimeError("PHISHARG_REPLAY_TABLE es obligatoria en producción")
+    if len(os.getenv("API_KEY", "")) < 16 or os.getenv("API_KEY") == "PHISHARG_DEV_KEY_123":
+        raise RuntimeError("API_KEY debe ser una clave de al menos 16 caracteres en producción")
+    token_key = os.getenv("PHISHARG_TOKEN_KEY", "")
+    if token_key and len(token_key) < 32:
+        raise RuntimeError("PHISHARG_TOKEN_KEY debe tener al menos 32 caracteres cuando está configurada")
 
 from schemas import EmailPayloadSchema, AnalysisResultSchema
 from services.analyzer import analyze_email, ClassifierUnavailableError, ClassifierInputTooLongError

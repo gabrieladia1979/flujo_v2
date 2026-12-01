@@ -26,7 +26,7 @@ def render():
         "PHISHARG_REPLAY_TABLE": required("PHISHARG_REPLAY_TABLE"),
         "PHISHARG_CORS_ORIGINS": required("PHISHARG_CORS_ORIGINS"),
         "CLASSIFIER_BOOTSTRAP_ON_START": "true",
-        "PFI_CLASSIFIER_MODEL_PATH": "/app/artifacts/audit-candidate-v2/phisharg_xgboost.pkl",
+        "PFI_CLASSIFIER_MODEL_PATH": "/app/artifacts/audit-candidate-v3/phisharg_xgboost.pkl",
         "CLASSIFIER_MODEL_S3_BUCKET": required("CLASSIFIER_MODEL_S3_BUCKET"),
         "CLASSIFIER_MODEL_S3_KEY": release["s3_key"],
         "CLASSIFIER_MODEL_S3_VERSION_ID": required("CLASSIFIER_MODEL_S3_VERSION_ID"),

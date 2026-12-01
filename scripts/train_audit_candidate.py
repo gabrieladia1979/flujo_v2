@@ -93,8 +93,9 @@ def main():
     text = [inputs["text"] for _, inputs in prepared]
     train = splits["train"]
     # All learned preprocessing is fitted exclusively on train.
-    tfidf = TfidfVectorizer(strip_accents="unicode", lowercase=True, ngram_range=(1, 2),
-        min_df=2, max_df=0.995, max_features=6000, sublinear_tf=True, dtype=np.float32)
+    tfidf = TfidfVectorizer(strip_accents="unicode", lowercase=True, ngram_range=(1, 3),
+        token_pattern=r"(?u)\b\w[\w.-]+\b", min_df=2, max_df=0.99,
+        max_features=6000, sublinear_tf=True, dtype=np.float32)
     tfidf.fit([text[i] for i in train])
     scalers = {}
     for name in ("metadata", "slots", "readability"):
@@ -112,10 +113,11 @@ def main():
     dval = xgb.DMatrix(validation_matrix, label=labels[splits["validation"]])
     print(f"Training native XGBoost on {len(train)} rows, {train_matrix.shape[1]} features", flush=True)
     booster = xgb.train({"objective": "binary:logistic", "eval_metric": "logloss", "tree_method": "hist",
-                         "max_depth": 5, "min_child_weight": 2, "eta": 0.08, "subsample": 0.85,
-                         "colsample_bytree": 0.85, "seed": 42, "nthread": 4},
-                        dtrain, num_boost_round=350, evals=[(dval, "validation")],
-                        early_stopping_rounds=30, verbose_eval=50)
+                         "max_depth": 7, "min_child_weight": 1.0, "gamma": 0.1, "eta": 0.035,
+                         "subsample": 0.85, "colsample_bytree": 0.4, "colsample_bylevel": 0.7,
+                         "reg_lambda": 2.5, "reg_alpha": 0.25, "seed": 42, "nthread": 4},
+                        dtrain, num_boost_round=1400, evals=[(dval, "validation")],
+                        early_stopping_rounds=60, verbose_eval=100)
     booster = booster[:booster.best_iteration + 1]
     margins = booster.predict(dval, output_margin=True).reshape(-1, 1)
     calibration = LogisticRegression(C=1.0, random_state=42).fit(margins, labels[splits["validation"]])
@@ -141,6 +143,20 @@ def main():
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with args.output.open("wb") as stream:
         pickle.dump(artifact, stream)
+    booster_path = args.output.parent / "booster.json"
+    booster.save_model(str(booster_path))
+    model_sha256 = hashlib.sha256(args.output.read_bytes()).hexdigest()
+    booster_sha256 = hashlib.sha256(booster_path.read_bytes()).hexdigest()
+    manifest = {
+        "model_file": args.output.name,
+        "booster_file": "booster.json",
+        "model_sha256": model_sha256,
+        "booster_sha256": booster_sha256,
+        "features": int(train_matrix.shape[1]),
+        "threshold": float(threshold),
+        "public_phishing_probability_index": 0,
+    }
+    (args.output.parent / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     test_rows = [{"id": prepared[i][0]["row_id"], "group": prepared[i][0]["group_id"],
                   "source": prepared[i][0].get("source", "unknown"), "label": int(labels[i]),
                   "score": float(score)} for i, score in zip(splits["test"], scores)]

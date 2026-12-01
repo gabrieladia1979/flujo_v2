@@ -20,6 +20,4 @@ README.md
 
 # Keep local ML environments out of the deployment image.
 .venv*/
-
 artifacts/
-model/*.pkl

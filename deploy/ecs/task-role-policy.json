@@ -16,7 +16,7 @@
       "Action": [
         "s3:GetObjectVersion"
       ],
-      "Resource": "arn:aws:s3:::<CLASSIFIER_MODEL_S3_BUCKET>/xgboost/audit-candidate-v2/20261126/model.zip"
+      "Resource": "arn:aws:s3:::<CLASSIFIER_MODEL_S3_BUCKET>/xgboost/audit-candidate-v3/20261201/model.zip"
     },
     {
       "Sid": "ClaimBrowserNonce",
