@@ -14,6 +14,16 @@ model_onnx/
 model/*.gguf
 reports_a100.zip
 .cache-hybrid/
-artifacts/
+# Solo esta entrega del clasificador se comparte en Git.
+artifacts/*
+!artifacts/audit-candidate-v2/
+artifacts/audit-candidate-v2/*
+!artifacts/audit-candidate-v2/booster.json
+!artifacts/audit-candidate-v2/manifest.json
+!artifacts/audit-candidate-v2/phisharg_xgboost.pkl
+!artifacts/upload/
+artifacts/upload/*
+!artifacts/upload/audit-candidate-v2-20261126.zip
+!artifacts/upload/audit-candidate-v2-20261126.manifest.json
 .venv*/
 

@@ -4,3 +4,7 @@ data/*.jsonl text eol=lf
 
 # Stable checksums for the development-only contrastive corpus.
 data/security_contrastive_development.jsonl text eol=lf
+
+# Mantener los bytes del release para verificar sus SHA-256 en cualquier sistema.
+artifacts/audit-candidate-v2/* -text whitespace=cr-at-eol
+artifacts/upload/audit-candidate-v2-20261126.* -text whitespace=cr-at-eol

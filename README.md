@@ -53,7 +53,8 @@ La selección del artefacto admite `PFI_CLASSIFIER_MODEL_PATH`; la configuració
 local apunta a `artifacts/audit-candidate-v2/phisharg_xgboost.pkl`. El pickle
 histórico sigue disponible y permanece como default cuando la variable no está
 definida. Es necesario reiniciar un backend ya abierto para cambiar de modelo.
-Los pesos y `.env` son locales; no se desplegó ni actualizó un servicio remoto.
+Desde el 02/12/2026, los pesos de este candidato y su paquete AWS están
+versionados en Git. `.env` sigue siendo local; no se desplegó ningún servicio.
 
 ## Requisitos Previos
 
@@ -63,25 +64,32 @@ Asegurate de tener Python instalado y luego instala las dependencias:
 pip install -r requirements.txt
 ```
 
-## Configuración del Modelo (¡Importante!)
+## Usar el modelo compartido (02/12/2026)
 
-El clasificador de esta rama usa `model/phisharg_xgboost.pkl`. Los pesos del SLM
-son opcionales para clasificar; si faltan, las explicaciones usan el fallback.
+El candidato evaluado ya se incluye en esta rama. Después de hacer pull,
+instalar las dependencias y el recurso de spaCy:
 
-**Pasos para configurar el modelo localmente:**
-
-1.  Pedile a un compañero de equipo el archivo comprimido con la carpeta `model/`.
-2.  Descomprimí el archivo.
-3.  Colocá la carpeta `model/` en la raíz de este proyecto (al mismo nivel que este archivo `README.md`).
-
-La estructura final debería verse así:
-```text
-Flujo/
-├── model/
-│   └── phisharg_xgboost.pkl
-├── README.md
-├── requirements.txt
-└── ... resto de los archivos ...
+```powershell
+python -m pip install -r requirements.txt
+python -m spacy download es_core_news_sm
+$env:PFI_CLASSIFIER_MODEL_PATH="artifacts/audit-candidate-v2/phisharg_xgboost.pkl"
+python -m uvicorn main:app --host 127.0.0.1 --port 8001
 ```
 
-El archivo GGUF del SLM se excluye de Git mediante `.gitignore`.
+También se puede guardar `PFI_CLASSIFIER_MODEL_PATH=artifacts/audit-candidate-v2/phisharg_xgboost.pkl`
+en el `.env` local y reiniciar la API. Si no se configura esta variable, se sigue
+usando el pickle histórico `model/phisharg_xgboost.pkl`. No reemplazar ese archivo.
+
+Se comparten únicamente el pickle nuevo (696.766 bytes), booster nativo,
+manifiesto y ZIP `artifacts/upload/audit-candidate-v2-20261126.zip` (331.660 bytes),
+con su manifiesto. La entrega completa ocupa 1.610.921 bytes, aproximadamente 1,6 MB.
+Los hashes permiten verificar que se usa exactamente la versión evaluada.
+El ZIP contiene solo esos tres archivos del modelo, sin correos ni configuración.
+
+Los pesos GGUF de Qwen siguen fuera de Git; sin ellos, la API puede clasificar
+y utiliza una explicación de fallback. Las claves, `.env`, datasets, respaldos,
+entornos y otras carpetas de `artifacts/` permanecen excluidos.
+
+En Fargate se conserva la descarga del modelo desde S3 con VersionId y SHA-256.
+Estos archivos versionados facilitan compartir el release y subir su ZIP a S3;
+no cambian la imagen Docker ni ejecutan el workflow manual de despliegue.
