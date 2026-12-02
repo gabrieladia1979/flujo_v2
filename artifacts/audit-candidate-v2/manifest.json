@@ -1,0 +1,31 @@
+{
+  "model_file": "phisharg_xgboost.pkl",
+  "model_sha256": "d176ffcbede82073a83e39139da8ee00665adeb4a6a60508c6cd51561a191728",
+  "booster_file": "booster.json",
+  "booster_sha256": "72db2a6651607bfef060835bd49c417453d87188680bfbf42bcd89ca846c24bd",
+  "threshold": 0.8900000000000003,
+  "public_phishing_probability_index": 0,
+  "features": 6022,
+  "provenance": {
+    "dataset_sha256": "af0bd1250ebb8861675accbfd727d1770b259da6c2e6d8d330ee4054204ba57f",
+    "training_code_sha256": "590208e3ffc2f115b2a8fc3434869e17cdcbf717fd795145505970c8f84d9100",
+    "preprocessing_fit_partition": "train",
+    "early_stopping_calibration_threshold_partition": "validation",
+    "class_semantics": {
+      "native_booster_1": "phishing",
+      "public_column_0": "phishing"
+    },
+    "runtime_versions": {
+      "xgboost": "2.0.3",
+      "scikit-learn": "1.9.1",
+      "spacy": "3.8.18",
+      "numpy": "2.4.6"
+    },
+    "operating_point_policy": {
+      "partition": "validation",
+      "max_fpr": 0.01,
+      "parent_model_sha256": "2ca531c1b8afccfdd15d65b23defb6bd4f9f79acce7ad743032f241d5aaee50a",
+      "selection_code_sha256": "89af6671747620844c9db3853baddee65c847998d0f68de2bb7a6792dc221233"
+    }
+  }
+}
