@@ -83,8 +83,13 @@ jobs:
           service: ${{ vars.ECS_SERVICE }}
           wait-for-service-stability: true
 
-      - name: Verify public health
+      - name: Verify public health when service has running tasks
         run: |
+          DESIRED=$(aws ecs describe-services --cluster "${{ vars.ECS_CLUSTER }}" --services "${{ vars.ECS_SERVICE }}" --region "$AWS_REGION" --query 'services[0].desiredCount' --output text)
+          if [ "$DESIRED" = "0" ]; then
+            echo "Service desiredCount=0 (scaled down to save costs); skipping public HTTP check."
+            exit 0
+          fi
           python - <<'PY'
           import json
           import urllib.request
