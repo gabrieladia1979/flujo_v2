@@ -12,6 +12,8 @@ from schemas import ContentSignal
 
 
 _URL = re.compile(r'^(?:https?://|www\.)[^\s<>]+$', re.I)
+_PLAIN_URL = re.compile(r'\b(?:https?://|www\.)[^\s<>"\']+', re.I)
+_BLOCK_TAGS = {'p', 'div', 'li', 'td'}
 
 
 def _host(value):
@@ -37,6 +39,11 @@ def _same_site(left, right):
         return left == right or right.endswith('.' + left)
 
 
+def host_matches(host, domain):
+    """Accept exact and dot-boundary subdomains for a known domain root."""
+    return bool(domain) and _same_site(domain, host)
+
+
 def _destination(value):
     host = _host(value)
     if host.endswith('.safelinks.protection.outlook.com'):
@@ -52,6 +59,15 @@ class _Anchors(HTMLParser):
         self.hidden = []
         self.current = None
         self.anchors = []
+        self.blocks = []
+        self.block_text = []
+        self.block_hrefs = []
+
+    def _end_block(self):
+        if self.block_hrefs:
+            self.blocks.append((''.join(self.block_text), self.block_hrefs))
+        self.block_text = []
+        self.block_hrefs = []
 
     def handle_starttag(self, tag, attrs):
         if tag in {'script', 'style', 'blockquote'}:
@@ -60,30 +76,70 @@ class _Anchors(HTMLParser):
             return
         if tag == 'a':
             self.current = ((dict(attrs).get('href') or '').strip(), [])
-        elif tag == 'br' and self.current:
-            self.current[1].append(' ')
+        elif tag == 'br':
+            self.block_text.append(' ')
+            if self.current:
+                self.current[1].append(' ')
+        elif tag in _BLOCK_TAGS:
+            self._end_block()
 
     def handle_data(self, data):
-        if self.current and not self.hidden:
+        if self.hidden:
+            return
+        self.block_text.append(data)
+        if self.current:
             self.current[1].append(data)
+        else:
+            for line in data.splitlines():
+                if not line.lstrip().startswith('>'):
+                    self.block_hrefs.extend(url.rstrip('.,;:!?)]') for url in _PLAIN_URL.findall(line))
 
     def handle_endtag(self, tag):
         if self.hidden and self.hidden[-1] == tag:
             self.hidden.pop()
         elif tag == 'a' and self.current:
             self.anchors.append((self.current[0], ''.join(self.current[1]).strip()))
+            self.block_hrefs.append(self.current[0])
             self.current = None
+        elif not self.hidden and tag in _BLOCK_TAGS:
+            self._end_block()
 
 
-def detect_link_signals(body):
+def _parse(body):
     parser = _Anchors()
     parser.feed(body or '')
-    for href, label in parser.anchors:
+    parser.close()
+    parser._end_block()
+    return parser
+
+
+def _active_link_blocks(blocks):
+    for block, hrefs in blocks:
+        hosts = {
+            _destination(href)
+            for href in hrefs if href.lower().startswith(('https://', 'http://', '//', 'www.'))
+        } - {''}
+        if hosts:
+            yield block, hosts
+
+
+def _mismatch_signals(anchors):
+    for href, label in anchors:
         # Brand labels or buttons alone make no claim about a URL destination.
         if not _URL.fullmatch(label) or not href.lower().startswith(('https://', 'http://', '//')):
             continue
         shown, actual = _host(label), _destination(href)
         if shown and actual and not _same_site(shown, actual):
-            return [ContentSignal(rule='displayed_url_destination_mismatch', description=
-                'Un enlace muestra una dirección web pero apunta a un dominio diferente; verifique el destino por un canal independiente.')]
-    return []
+            yield ContentSignal(rule='displayed_url_destination_mismatch', description=
+                'Un enlace muestra una dirección web pero apunta a un dominio diferente; verifique el destino por un canal independiente.')
+            return
+
+
+def inspect_message_links(body):
+    """Collect displayed-destination mismatches and actual hosts with their surrounding text."""
+    parsed = _parse(body)
+    return list(_mismatch_signals(parsed.anchors)), list(_active_link_blocks(parsed.blocks))
+
+
+def detect_link_signals(body):
+    return list(_mismatch_signals(_parse(body).anchors))

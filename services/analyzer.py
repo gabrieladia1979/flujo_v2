@@ -322,7 +322,9 @@ def extract_model_inputs(payload: EmailPayloadSchema) -> dict:
 def _classify_payload(payload: EmailPayloadSchema) -> dict:
     """Run the authoritative classifier and expose internal evaluation diagnostics."""
     from services.security_rules import check_critical_threats
-    from services.bank_identity import analyze_bank_identity
+    from services.bank_identity import analyze_bank_identity, bank_for_domain
+    from services.content_rules import detect_content_signals, is_preventive_notice
+    from services.link_rules import host_matches, inspect_message_links
 
     bank_context, bank_signals = analyze_bank_identity(
         payload, extraer_urls_correo(payload.contenido or "", payload.contenido or "")
@@ -385,6 +387,21 @@ def _classify_payload(payload: EmailPayloadSchema) -> dict:
     )
     risk_score = raw_score
     is_phishing = raw_score >= UMBRAL_CRITICO
+    sender_domain = bank_context.sender_domain
+
+    def is_known_host(host):
+        return dominio_es_oficial(host) or bank_for_domain(host) is not None or host_matches(host, 'gob.ar')
+
+    link_evidence = inspect_message_links(contenido_raw)
+    content_signals = detect_content_signals(
+        contenido_raw,
+        asunto,
+        sender_name=payload.metadata.remitente_nombre or '',
+        sender_domain=sender_domain,
+        reply_to_mismatch=bool(security_features and not security_features.from_reply_to_match),
+        is_known_host=is_known_host,
+        link_evidence=link_evidence,
+    ) + bank_signals
 
     security_adjustments = None
     decision_source = "model_only"
@@ -394,10 +411,13 @@ def _classify_payload(payload: EmailPayloadSchema) -> dict:
         )
         decision_source = "model_and_security_rules"
         
-        if bank_context.sender_domain:
-            sender_dom = bank_context.sender_domain
-            freemails = {"gmail.com", "hotmail.com", "yahoo.com", "outlook.com", "live.com"}
-            if sender_dom in freemails and (slots_count['FINANCIERO'] > 0 or slots_count['URGENCIA'] > 0):
+        freemails = {"gmail.com", "hotmail.com", "yahoo.com", "outlook.com", "live.com"}
+        if sender_domain in freemails and (slots_count['FINANCIERO'] > 0 or slots_count['URGENCIA'] > 0):
+            only_known_links = all(
+                host_matches(host, sender_domain) or is_known_host(host)
+                for _, hosts in link_evidence[1] for host in hosts
+            )
+            if content_signals or not only_known_links or not is_preventive_notice(contenido_raw, asunto):
                 from schemas import SecurityAdjustment
                 security_adjustments.append(SecurityAdjustment(
                     rule="freemail_riesgo",
@@ -407,8 +427,6 @@ def _classify_payload(payload: EmailPayloadSchema) -> dict:
                 risk_score = min(risk_score + 0.25, 1.0)
                 is_phishing = risk_score >= UMBRAL_CRITICO
 
-    from services.content_rules import detect_content_signals
-    content_signals = detect_content_signals(contenido_raw, asunto) + bank_signals
     if content_signals:
         # Policy floor, not an additional calibrated model probability. Apply
         # after header discounts: authenticated senders can still request secrets.
@@ -418,7 +436,10 @@ def _classify_payload(payload: EmailPayloadSchema) -> dict:
 
     if not is_phishing:
         intent = "comunicacion_operativa"
-    elif any(s.rule in ('credential_disclosure_request', 'mfa_push_coercion', 'device_code_coercion') for s in content_signals):
+    elif any(s.rule in (
+        'credential_disclosure_request', 'mfa_push_coercion', 'device_code_coercion',
+        'qr_phishing', 'external_account_action_reply_to_mismatch',
+    ) for s in content_signals):
         intent = "solicitar_credenciales"
     elif any(s.rule in ('payment_redirection_no_verification', 'gift_card_code_request') for s in content_signals):
         intent = "desviar_pago"

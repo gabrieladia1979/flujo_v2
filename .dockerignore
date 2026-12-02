@@ -9,6 +9,7 @@ __pycache__/
 reports/
 data/*
 !data/argentine_banks.json
+!data/argentine_public_agencies.json
 model/*.gguf
 model/*.bin
 model/*.safetensors

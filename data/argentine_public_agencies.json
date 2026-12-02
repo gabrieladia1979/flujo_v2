@@ -1,0 +1,10 @@
+{
+  "reviewed_on": "2026-12-02",
+  "scope": "Official domain roots used to recognize agency identity claims in email.",
+  "agencies": [
+    {"name": "ARCA", "aliases": ["arca", "agencia de recaudacion y control aduanero"], "domains": ["arca.gob.ar"], "source": "https://www.arca.gob.ar/institucional/arca/arca.asp"},
+    {"name": "AFIP", "aliases": ["afip", "administracion federal de ingresos publicos"], "domains": ["afip.gob.ar"], "source": "https://www.arca.gob.ar/fiscalidad-internacional/documentos/Manual-del-Usuario-Contribuyentes.pdf"},
+    {"name": "ANSES", "aliases": ["anses", "administracion nacional de la seguridad social"], "domains": ["anses.gob.ar"], "source": "https://www.anses.gob.ar/"},
+    {"name": "Mi Argentina", "aliases": ["mi argentina", "miargentina"], "domains": ["mi.argentina.gob.ar"], "source": "https://www.argentina.gob.ar/miargentina/terminos-y-condiciones"}
+  ]
+}

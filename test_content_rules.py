@@ -64,6 +64,75 @@ def test_safe_contrasts(body):
     assert detect_content_signals(body) == []
 
 
+@pytest.mark.parametrize('body', [
+    'Si recibiste el aviso sobre el estado del acceso, validá tu clave de home banking.',
+    'Si quedaste sin acceso validá tu clave Token.',
+    'Nunca compartas el código por correo, pero cargá tus credenciales de acceso en la página.',
+    'Mantenga su contraseña actual ingresando al portal para confirmar su identidad.',
+])
+def test_context_words_do_not_mask_affirmative_requests(body):
+    assert 'credential_disclosure_request' in {s.rule for s in detect_content_signals(body)}
+
+
+def test_disclosure_excludes_a_secret_the_recipient_is_told_to_omit():
+    assert not detect_content_signals('Respondé con una captura que no incluya tu contraseña.')
+
+
+@pytest.mark.parametrize('agency,official', [
+    ('ARCA', 'serviciosweb.arca.gob.ar'),
+    ('AFIP', 'afip.gob.ar'),
+    ('ANSES', 'anses.gob.ar'),
+    ('Mi Argentina', 'mi.argentina.gob.ar'),
+])
+def test_agency_claim_requires_external_action_link(agency, official):
+    body = '<p>Revisá tu intimación por deuda:<br><a href="https://{host}/demo">Consultar</a></p>'
+    assert detect_content_signals(body.format(host=official), agency) == []
+    assert 'argentine_public_agency_external_link' in {
+        signal.rule for signal in detect_content_signals(body.format(host=official + '.invalid'), agency)
+    }
+
+
+def test_non_actionable_link_in_separate_block_is_not_an_agency_signal():
+    body = (
+        '<p>Consultá la deuda en <a href="https://arca.gob.ar">el portal habitual</a>.</p>'
+        '<p><a href="https://newsletter.invalid">Cancelar suscripción</a></p>'
+    )
+    assert detect_content_signals(body, 'Aviso de ARCA') == []
+
+
+def test_external_account_action_needs_discrepant_reply_to():
+    body = '<p>Validá tu cuenta en <a href="https://portal.invalid">el portal</a>.</p>'
+    assert detect_content_signals(body, sender_domain='proveedor.invalid') == []
+    assert 'external_account_action_reply_to_mismatch' in {
+        signal.rule for signal in detect_content_signals(body, sender_domain='proveedor.invalid', reply_to_mismatch=True)
+    }
+    assert detect_content_signals(body, sender_domain='portal.invalid', reply_to_mismatch=True) == []
+
+
+@pytest.mark.parametrize('body,should_adjust', [
+    ('Nunca compartas tu clave Token. El aviso es informativo.', False),
+    ('Inicio de sesión bloqueado. Si fuiste vos, no es necesario responder.', False),
+    ('Nunca compartas tu clave Token. Ingresá tu contraseña en el portal.', True),
+    ('No respondas este correo sobre la deuda. <a href="https://portal.invalid">Estado</a>.', True),
+    (
+        'No es necesario responder por la deuda. '
+        '<a href="https://nam01.safelinks.protection.outlook.com/?url=https%3A%2F%2Fportal.invalid">Estado</a>.',
+        True,
+    ),
+])
+def test_preventive_notice_only_skips_freemail_adjustment_for_safe_content(body, should_adjust):
+    from schemas import EmailPayloadSchema
+    from services.analyzer import _classify_payload
+
+    payload = EmailPayloadSchema(
+        metadata={'remitente_email': 'sender@gmail.com'},
+        contenido=body,
+        security_features={'spf_result': 'pass', 'dkim_result': 'pass'},
+    )
+    result = _classify_payload(payload)
+    assert ('freemail_riesgo' in {adj.rule for adj in result['security_adjustments']}) == should_adjust
+
+
 @pytest.mark.parametrize('body,rule,intent', [
     (CREDENTIAL_REQUESTS[0], 'credential_disclosure_request', 'solicitar_credenciales'),
     (PAYMENT_REQUESTS[0], 'payment_redirection_no_verification', 'desviar_pago'),
