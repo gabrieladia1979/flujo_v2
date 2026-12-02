@@ -4,7 +4,7 @@
   "requiresCompatibilities": [
     "FARGATE"
   ],
-  "cpu": "2048",
+  "cpu": "4096",
   "memory": "8192",
   "executionRoleArn": "arn:aws:iam::668281913895:role/ecsTaskExecutionRole",
   "taskRoleArn": "arn:aws:iam::668281913895:role/phishargTaskRole",
