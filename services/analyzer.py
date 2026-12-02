@@ -460,6 +460,8 @@ def _structured_explanation(context, *, use_slm: bool) -> tuple[str, str]:
         raw_output = generate_slm_explanation(context)
     except Exception:
         raw_output = None
+    if raw_output is None:
+        return build_safe_fallback(context).model_dump_json(), "fallback"
     result = validate_or_fallback_slm_output(raw_output, context)
     return result.explanation.model_dump_json(), "fallback" if result.used_fallback else "slm"
 

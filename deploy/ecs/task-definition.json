@@ -54,7 +54,7 @@
         },
         {
           "name": "SLM_THREADS",
-          "value": "2"
+          "value": "4"
         }
       ],
       "secrets": [
